@@ -63,7 +63,7 @@ jobs:
       PREPARE_PATH: "Telegram/build/prepare/prepare.py"
       TDESKTOP_API_ID: ${{ secrets.TDESKTOP_API_ID }}
       TDESKTOP_API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
-      CMAKE_BUILD_PARALLEL_LEVEL: "3"
+      CMAKE_BUILD_PARALLEL_LEVEL: "2"
 
     defaults:
       run:
@@ -233,13 +233,12 @@ jobs:
           -D CMAKE_CONFIGURATION_TYPES=Release ^
           -D CMAKE_COMPILE_WARNING_AS_ERROR=OFF ^
           -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
-          -D CMAKE_DISABLE_PRECOMPILE_HEADERS=ON ^
-          -D "CMAKE_CXX_FLAGS=/Zm2000" ^
-          -D "CMAKE_C_FLAGS=/Zm2000" ^
+          -D "CMAKE_CXX_FLAGS=/Zm4000" ^
+          -D "CMAKE_C_FLAGS=/Zm4000" ^
           -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
 
-          cmake --build ..\out --config Release --parallel 3 -- /m:3 /p:MaxCpuCount=3
+          cmake --build ..\out --config Release --parallel 2 -- /m:2 /p:MaxCpuCount=2
 
       - name: Move artifact.
         if: env.UPLOAD_ARTIFACT == 'true'
