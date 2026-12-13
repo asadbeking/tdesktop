@@ -63,6 +63,7 @@ jobs:
       PREPARE_PATH: "Telegram/build/prepare/prepare.py"
       TDESKTOP_API_ID: ${{ secrets.TDESKTOP_API_ID }}
       TDESKTOP_API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+      CMAKE_BUILD_PARALLEL_LEVEL: "2"
 
     defaults:
       run:
@@ -235,7 +236,7 @@ jobs:
           -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
 
-          cmake --build ..\out --config Release --parallel
+          cmake --build ..\out --config Release --parallel 2 -- /m:2 /p:MaxCpuCount=2
 
       - name: Move artifact.
         if: env.UPLOAD_ARTIFACT == 'true'
