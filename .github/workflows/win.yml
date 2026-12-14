@@ -238,6 +238,8 @@ jobs:
           -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
 
+          pwsh -NoProfile -Command "& { Get-ChildItem -Path '..\out' -Filter '*.vcxproj' -Recurse | ForEach-Object { $c = Get-Content $_.FullName -Raw; $n = [regex]::Replace($c, '<ClCompile Include=\"([^\"]*qrc_[^\"]*\.cpp)\">([\s\S]*?)</ClCompile>', { param($m) $inner = $m.Groups[2].Value; if ($inner -match '<PrecompiledHeader>') { $inner = [regex]::Replace($inner, '<PrecompiledHeader>.*?</PrecompiledHeader>', '<PrecompiledHeader>NotUsing</PrecompiledHeader>') } else { $inner = \"`n      <PrecompiledHeader>NotUsing</PrecompiledHeader>$inner\" } \"<ClCompile Include=`\"$($m.Groups[1].Value)`\">$inner</ClCompile>\" }); if ($n -ne $c) { Set-Content -Path $_.FullName -Value $n -NoNewline } } }"
+
           cmake --build ..\out --config Release --parallel 2 -- /m:2 /p:MaxCpuCount=2
 
       - name: Move artifact.
