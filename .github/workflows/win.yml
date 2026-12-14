@@ -222,7 +222,7 @@ jobs:
         shell: bash
         run: bash "$TBUILD/$REPO_NAME/Telegram/build/libraries_prune.sh" "$LibrariesPath" tdesktop_rust/out -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*'
 
-      - name: Telegram Desktop build.
+      - name: Telegram Desktop configure.
         if: env.ONLY_CACHE == 'false'
         run: |
           cd %TBUILD%\%REPO_NAME%\Telegram
@@ -238,8 +238,57 @@ jobs:
           -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
 
-          pwsh -NoProfile -Command "& { Get-ChildItem -Path '..\out' -Filter '*.vcxproj' -Recurse | ForEach-Object { $c = Get-Content $_.FullName -Raw; $n = [regex]::Replace($c, '<ClCompile Include=\"([^\"]*qrc_[^\"]*\.cpp)\">([\s\S]*?)</ClCompile>', { param($m) $inner = $m.Groups[2].Value; if ($inner -match '<PrecompiledHeader>') { $inner = [regex]::Replace($inner, '<PrecompiledHeader>.*?</PrecompiledHeader>', '<PrecompiledHeader>NotUsing</PrecompiledHeader>') } else { $inner = \"`n      <PrecompiledHeader>NotUsing</PrecompiledHeader>$inner\" } \"<ClCompile Include=`\"$($m.Groups[1].Value)`\">$inner</ClCompile>\" }); if ($n -ne $c) { Set-Content -Path $_.FullName -Value $n -NoNewline } } }"
+      - name: Exclude generated Qt resources from PCH.
+        if: env.ONLY_CACHE == 'false'
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:TBUILD (Join-Path $env:REPO_NAME 'out')
+          $projectFiles = Get-ChildItem -Path $out -Filter '*.vcxproj' -Recurse
+          $patchedSources = 0
+          foreach ($projectFile in $projectFiles) {
+            $project = [System.Xml.XmlDocument]::new()
+            $project.PreserveWhitespace = $true
+            $project.Load($projectFile.FullName)
+            $changed = $false
+            foreach ($compile in $project.SelectNodes("//*[local-name()='ClCompile']")) {
+              if ($compile.GetAttribute('Include') -notmatch '(^|[\\/])qrc_[^\\/]+\.cpp$') {
+                continue
+              }
+              $pchNodes = $compile.SelectNodes("*[local-name()='PrecompiledHeader']")
+              if ($pchNodes.Count) {
+                $pch = $pchNodes.Item(0)
+                for ($i = $pchNodes.Count - 1; $i -gt 0; $i--) {
+                  [void]$compile.RemoveChild($pchNodes.Item($i))
+                  $changed = $true
+                }
+              } else {
+                $pch = $project.CreateElement('PrecompiledHeader', $compile.NamespaceURI)
+                [void]$compile.AppendChild($pch)
+                $changed = $true
+              }
+              if ($pch.HasAttribute('Condition')) {
+                $pch.RemoveAttribute('Condition')
+                $changed = $true
+              }
+              if ($pch.InnerText -ne 'NotUsing') {
+                $pch.InnerText = 'NotUsing'
+                $changed = $true
+              }
+              $patchedSources++
+            }
+            if ($changed) {
+              $project.Save($projectFile.FullName)
+            }
+          }
+          if (-not $patchedSources) {
+            throw 'No generated qrc_*.cpp entries were found in Visual Studio projects.'
+          }
+          Write-Host "Disabled PCH for $patchedSources generated Qt resource sources."
 
+      - name: Telegram Desktop build.
+        if: env.ONLY_CACHE == 'false'
+        run: |
+          cd %TBUILD%\%REPO_NAME%\Telegram
           cmake --build ..\out --config Release --parallel 2 -- /m:2 /p:MaxCpuCount=2
 
       - name: Move artifact.

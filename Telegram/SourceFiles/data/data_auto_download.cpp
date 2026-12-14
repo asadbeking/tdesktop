@@ -17,7 +17,6 @@ namespace Data {
 namespace AutoDownload {
 namespace {
 
-constexpr auto kDefaultMaxSize = 8 * int64(1024 * 1024);
 constexpr auto kDefaultAutoPlaySize = 50 * int64(1024 * 1024);
 constexpr auto kVersion1 = char(1);
 constexpr auto kVersion2 = char(2);
@@ -37,32 +36,14 @@ auto enums_view(int till) {
 }
 
 const Full &Defaults() {
-	static auto Result = [] {
-		auto result = Full::FullDisabled();
-		for (const auto source : enums_view<Source>(kSourcesCount)) {
-			SetDefaultsForSource(result, source);
-		}
-		return result;
-	}();
+	static const auto Result = Full::FullDisabled();
 	return Result;
 }
 
 } // namespace
 
 void SetDefaultsForSource(Full &data, Source source) {
-	data.setBytesLimit(source, Type::Photo, kDefaultMaxSize);
-	data.setBytesLimit(source, Type::VoiceMessage, kDefaultMaxSize);
-	data.setBytesLimit(
-		source,
-		Type::AutoPlayVideoMessage,
-		kDefaultAutoPlaySize);
-	data.setBytesLimit(source, Type::AutoPlayGIF, kDefaultAutoPlaySize);
-	const auto channelsFileLimit = (source == Source::Channel)
-		? 0
-		: kDefaultMaxSize;
-	data.setBytesLimit(source, Type::File, channelsFileLimit);
-	data.setBytesLimit(source, Type::AutoPlayVideo, kDefaultAutoPlaySize);
-	data.setBytesLimit(source, Type::Music, channelsFileLimit);
+	SetDisabledForSource(data, source);
 }
 
 void SetDisabledForSource(Full &data, Source source) {
